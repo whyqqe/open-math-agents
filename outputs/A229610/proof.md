@@ -1,0 +1,64 @@
+# Prime rows above successive triples (OEIS A229610)
+
+Let $b=3$. Each row starts with the least prime absent from all earlier rows. From a term $p$, take the least prime strictly above $bp$. Write $p_n$ for the term at index $n$, with $p_0$ the start. We prove that $v_n=p_n/b^{n+1}$ has a limit in every row. For the first four rows the limits belong to the following open intervals, which imply the half-open bounds in the Lean statement. The decimal predictions are due to Clark Kimberling. [OEIS A229610](https://oeis.org/A229610)
+
+| Row | Start | Exact term at index 74 | Interval containing the limit |
+|---:|---:|---:|---|
+| 1 | 2 | 564870202611788884617907719923209417 | $(0.928655, 0.928656)$ |
+| 2 | 3 | 880190747924229263973898325869821157 | $(1.447047, 1.447048)$ |
+| 3 | 5 | 1239805915687112872354055777967142471 | $(2.038260, 2.038261)$ |
+| 4 | 13 | 2891257384635755380383785754060130657 | $(4.753271, 4.753272)$ |
+
+## Controlling all later prime gaps
+
+Put $\theta(x)=\sum_{p\le x}\log p$ and $E(x)=|\theta(x)-x|/x$. We use two unconditional estimates.
+
+* If $\log x\ge75$, then $E(x)\le 2.2\cdot10^{-12}$. The last column of Table 2 at 75 gives $2.1928\cdot10^{-12}$. [Fiori, Kadiri and Swidinsky, *Sharper bounds for the error term in the Prime Number Theorem*](https://arxiv.org/pdf/2206.12557)
+* For $t=\log x$ and $x\ge2$, we have $E(x)\le9.4\,t^{1.515}e^{-0.8274\sqrt t}$. Use Corollary 1.2 with the first row of Table 1. [Johnston and Yang, *Some explicit estimates for the error term in the prime number theorem*](https://arxiv.org/pdf/2204.01980)
+
+For $t\ge2700$ the latter bound is at most $4\cdot10^{-13}(2700/t)^8$. Indeed $t^{9.515}e^{-0.8274\sqrt t}$ is decreasing there, by logarithmic differentiation. At $t=2700$ use $2700^{0.515}<60$, $\sqrt{2700}>51.96$ and the exponential series through degree 100 at $0.8274\cdot51.96$. The attached verifier checks the resulting rational inequality.
+
+Set
+
+$$
+\epsilon_n=\begin{cases}
+2.2\cdot10^{-12},& n<4000,\\
+4\cdot10^{-13}(4000/n)^8,& n\ge4000,
+\end{cases}
+\qquad r_n=1+2.01\epsilon_n.
+$$
+
+If $\log y\ge\max(75,0.68n)$ then $E(y),E(r_ny)\le\epsilon_n$. For $n\ge4000$ this follows from $0.68n\ge2720$ and $2700/(0.68n)\le4000/n$. It follows that
+
+$$
+\theta(r_ny)-\theta(y)\ \ge\
+y\big((1-\epsilon_n)r_n-(1+\epsilon_n)\big)
+=y\epsilon_n(0.01-2.01\epsilon_n)>0.
+$$
+
+Consequently $(y,r_ny]$ contains a prime.
+
+If $\log p_n\ge\max(75,0.68n)$, apply the interval estimate at $y=bp_n$. Since the next term is the least prime above $bp_n$,
+$$
+bp_n<p_{n+1}\le r_n bp_n.
+$$
+The growth condition propagates since $b>e^{0.68}$. We obtain $0<\log(v_{n+1}/v_n)\le2.01\epsilon_n$.
+
+In every row $p_n\ge p_0 b^n$, so the growth condition holds for all sufficiently large $n$. The series $\sum_n\epsilon_n$ converges. Thus $v_n$ is increasing and bounded above, and has a finite limit. Each row contains $O(\log x)$ primes up to $x$ since it grows by a factor greater than $b$. A finite union of rows cannot exhaust the primes, by the prime number theorem. Hence every subsequent row start exists.
+
+## A certificate for the four decimal intervals
+
+Use $N=74$. Each terminal integer $p_N$ in the table exceeds $2^{114}$, so $\log p_N>114\cdot0.69>\max(75,0.68N)$. The prime-gap estimate therefore holds at every subsequent index. Since $(4000/x)^8$ is decreasing and integrates to $4000/7$ on $[4000,\infty)$, the total absolute change in $\log v_n$ from $N$ onward is at most
+
+$$
+2.01\left((4000-N)\,2.2\cdot10^{-12}
++4\cdot10^{-13}(1+4000/7)\right)< h,\qquad h=1.8\cdot10^{-8}.
+$$
+
+Write $V=p_N/b^{N+1}$. The row limit $c$ satisfies $V\le c\le V/(1-h)$, since $e^h\le1/(1-h)$. For each row the verifier checks by cross multiplication that **both** endpoints of this rational enclosure lie strictly inside the interval displayed in the table.
+
+The finite computation uses [certificate.json](certificate.json) and [verify.py](verify.py). Run **python verify.py** in the problem directory with Python 3.9 or later. It requires only the standard library. The exact terms in each row and the prime certificates are included, so they need not be found again.
+
+Here is why the checks suffice. For each proposed prime $p>2$, recursively verify all prime factors of $p-1$, then check $a^{p-1}\equiv1\pmod p$ and $\gcd(a^{(p-1)/q}-1,p)=1$ for each prime $q\mid p-1$. If $r$ is a prime divisor of $p$, these checks force the order of $a$ modulo $r$ to equal $p-1$, so $p-1\mid r-1$ and $r=p$. For every odd integer $u$ skipped between a proposed next prime and the composite endpoint, write $u-1=2^j d$ with $d$ odd. The verifier finds a base for which $a^d\not\equiv1\bmod u$ and none of its successive squares through exponent $u-1$ equals $-1\bmod u$. This cannot occur for a prime $u$ with $1<a<u$, by Fermat's theorem and the two square roots of 1 in an odd prime field. Even skipped integers are checked directly.
+
+Finally the verifier enumerates all primes up to the largest of the four starts by trial division. At each new row it checks that the chosen start is the least such prime missing from the earlier prefixes. Those prefixes end above the largest start, and all rows are strictly increasing, so examining a longer prefix cannot change the selection. This establishes the four exact prefixes and completes the proof. ∎
